@@ -1,0 +1,76 @@
+name: CBMS CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cbms_user
+          POSTGRES_PASSWORD: cbms_password
+          POSTGRES_DB: cbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://cbms_user:cbms_password@localhost:5432/cbms_test?schema=public
+      PORT: "4000"
+      API_URL: http://localhost:4000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install server dependencies
+        run: npm --prefix server ci
+
+      - name: Install client dependencies
+        run: npm --prefix client ci
+
+      - name: Typecheck server and client
+        run: npm run typecheck
+
+      - name: Build server and client
+        run: npm run build
+
+      - name: Run Prisma migrations
+        run: npm --prefix server run db:deploy
+
+      - name: Run API integration tests against server
+        run: |
+          npm --prefix server run start > /tmp/cbms-server.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          npm test

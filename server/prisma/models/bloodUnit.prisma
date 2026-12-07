@@ -1,0 +1,46 @@
+enum BloodGroup {
+  A_POS
+  A_NEG
+  B_POS
+  B_NEG
+  AB_POS
+  AB_NEG
+  O_POS
+  O_NEG
+}
+
+enum BloodUnitStatus {
+  AVAILABLE
+  RESERVED
+  ISSUED
+  EXPIRED
+  DISCARDED
+}
+
+model Inventory {
+  id        String      @id @default(cuid())
+  code      String      @unique
+  name      String
+  location  String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  units     BloodUnit[]
+}
+
+model BloodUnit {
+  id          String          @id @default(cuid())
+  unitCode    String          @unique
+  bloodGroup  BloodGroup
+  status      BloodUnitStatus @default(AVAILABLE)
+  volumeMl    Int
+  collectedAt DateTime        @default(now())
+  expiresAt   DateTime
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  inventoryId String?
+  inventory   Inventory?      @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+
+  @@index([bloodGroup, status])
+  @@index([expiresAt])
+  @@index([inventoryId])
+}

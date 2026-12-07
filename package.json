@@ -1,0 +1,11 @@
+{
+  "name": "cbms",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "typecheck": "(cd server && npx tsc --noEmit) && (cd client && npx tsc -b --noEmit)",
+    "test": "npm --prefix server test",
+    "start": "npm --prefix server run start"
+  }
+}
